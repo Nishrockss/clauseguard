@@ -1,0 +1,6 @@
+body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; background: #f6f7fb; color: #14182b; }
+main { max-width: 880px; margin: 32px auto; padding: 0 20px; }
+li { padding: 4px 0; list-style: none; }
+.ok { color: #0b6b3a; }
+.fail { color: #b3261e; font-weight: 600; }
+code { background: #fde8e7; padding: 1px 4px; border-radius: 4px; }

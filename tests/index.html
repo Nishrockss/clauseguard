@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClauseGuard — Test Suite</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="tests.css">
+</head>
+<body>
+  <main>
+    <h1>ClauseGuard test suite</h1>
+    <p>Runs entirely in the browser — sanitizer, multi-hop parser, deterministic engine, Gemini output validation and reconciliation. No network calls.</p>
+    <div id="results" role="status" aria-live="polite">Running…</div>
+  </main>
+  <script src="../js/util.js"></script>
+  <script src="../js/sanitizer.js"></script>
+  <script src="../js/parser.js"></script>
+  <script src="../js/playbook.js"></script>
+  <script src="../js/engine.js"></script>
+  <script src="../js/gemini.js"></script>
+  <script src="../js/samples.js"></script>
+  <script src="tests.js"></script>
+</body>
+</html>
