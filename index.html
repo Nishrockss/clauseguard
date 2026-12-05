@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://generativelanguage.googleapis.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="ClauseGuard audits vendor contracts against a compliance playbook with multi-hop reasoning, prompt-injection defence and a full audit trail.">
+  <title>ClauseGuard — AI Contract Compliance Auditor</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 5v8c0 8-5.5 13-12 15C9.5 28 4 23 4 15V7z' fill='%231f3fbf'/%3E%3Cpath d='M11 16l4 4 7-8' stroke='white' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l12 5v8c0 8-5.5 13-12 15C9.5 28 4 23 4 15V7z"/><path class="tick" d="M11 16l4 4 7-8"/></svg>
+      <div>
+        <h1>ClauseGuard</h1>
+        <p class="tagline">AI Contract Compliance Auditor — multi-hop · injection-resistant · fully auditable</p>
+      </div>
+    </div>
+    <a class="gh" href="tests/index.html">Test suite</a>
+  </header>
+
+  <main id="main" class="layout">
+    <section class="panel inputs" aria-labelledby="inputs-h">
+      <h2 id="inputs-h" class="sr-only">Audit inputs</h2>
+
+      <div class="card">
+        <h3><span class="num" aria-hidden="true">1</span> Vendor contract</h3>
+        <div class="row">
+          <button type="button" class="btn-secondary" id="load-adversarial">Adversarial sample</button>
+          <button type="button" class="btn-secondary" id="load-clean">Compliant sample</button>
+        </div>
+        <label class="file">
+          <span>Upload .docx, .html, .txt or .md</span>
+          <input type="file" id="contract-file" accept=".docx,.html,.htm,.txt,.md,.pdf">
+        </label>
+        <label for="contract-text" class="lbl">Visible contract text <span class="muted">(what a human signatory sees — you can also paste)</span></label>
+        <textarea id="contract-text" rows="12" spellcheck="false"></textarea>
+        <p id="contract-status" class="status-line" role="status" aria-live="polite"></p>
+        <p class="downloads">Try the upload path yourself:
+          <button type="button" class="link" id="download-sample">adversarial .html</button> ·
+          <a class="link" href="samples/nimbuscloud_msa_adversarial.docx" download>adversarial .docx</a>
+        </p>
+      </div>
+
+      <div class="card">
+        <h3><span class="num" aria-hidden="true">2</span> Master compliance playbook</h3>
+        <details>
+          <summary>Acme Retail Ltd. Playbook v3.2 — glossary + 14 policies</summary>
+          <ul id="glossary-list" class="policy-list glossary"></ul>
+          <ol id="policy-list" class="policy-list"></ol>
+        </details>
+        <button type="button" class="link" id="download-playbook">Download the playbook (.md)</button>
+        <label class="file">
+          <span>Use your own playbook (.txt / .md) with Gemini</span>
+          <input type="file" id="playbook-file" accept=".txt,.md">
+        </label>
+        <p id="playbook-status" class="status-line" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="card">
+        <h3><span class="num" aria-hidden="true">3</span> Reasoning engine</h3>
+        <label for="api-key" class="lbl">Gemini API key <span class="muted">(optional)</span></label>
+        <input type="password" id="api-key" autocomplete="off" spellcheck="false" placeholder="AIza…" aria-describedby="key-help">
+        <p id="key-help" class="help">Kept in memory only — never stored, logged or exported. Sent only to <code>generativelanguage.googleapis.com</code> (enforced by Content-Security-Policy). Without a key, the deterministic engine runs alone.</p>
+        <label for="model" class="lbl">Model</label>
+        <input type="text" id="model" value="gemini-2.5-flash" list="models" spellcheck="false">
+        <datalist id="models"><option value="gemini-2.5-flash"><option value="gemini-2.5-pro"><option value="gemini-flash-latest"></datalist>
+        <details>
+          <summary>View the hardened system prompt</summary>
+          <pre id="system-prompt" class="prompt"></pre>
+        </details>
+      </div>
+
+      <button type="button" id="run" class="btn-primary">Run compliance audit</button>
+      <ol id="pipeline" class="pipeline" aria-label="Audit pipeline progress" aria-live="polite"></ol>
+    </section>
+
+    <section class="panel output" aria-labelledby="results-heading">
+      <div id="placeholder" class="placeholder">
+        <h2>How ClauseGuard works</h2>
+        <ol class="how">
+          <li><strong>Neutralise attacks first.</strong> Only text a human can see is analysed. White-on-white text, CSS-hidden blocks, comments, tiny fonts, Word hidden runs, zero-width and Unicode-tag smuggling are captured and quarantined <em>before</em> any AI reads the document.</li>
+          <li><strong>Build the reference graph.</strong> Every defined term, cross-reference, “subject to” and “notwithstanding” clause is resolved, so each clause is judged by what it actually means.</li>
+          <li><strong>Two independent engines.</strong> A deterministic playbook engine (it cannot be prompt-injected) runs alongside Gemini multi-hop reasoning. The model can add findings but can never remove or downgrade a guardrail finding.</li>
+          <li><strong>Prove every claim.</strong> Each finding has verbatim evidence (checked against the source), a step-by-step reasoning trail, the exact policy breached, compliant replacement language, and an exportable, SHA-256-stamped audit log.</li>
+        </ol>
+        <p class="muted">The adversarial sample is preloaded. Press <strong>Run compliance audit</strong>.</p>
+      </div>
+
+      <div id="results" hidden>
+        <h2 id="results-heading" tabindex="-1">Audit results</h2>
+        <div id="summary" class="summary"></div>
+        <div id="banner" class="banner"></div>
+        <div class="exports" role="group" aria-label="Export">
+          <button type="button" class="btn-secondary" id="export-json">Audit log (JSON)</button>
+          <button type="button" class="btn-secondary" id="export-md">Report (Markdown)</button>
+          <button type="button" class="btn-secondary" id="export-print">Print / PDF</button>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Result views">
+          <button type="button" role="tab" id="tab-findings" data-tab="findings" aria-controls="panel-findings" aria-selected="true">Findings <span class="count" id="tab-count-findings">0</span></button>
+          <button type="button" role="tab" id="tab-security" data-tab="security" aria-controls="panel-security" aria-selected="false" tabindex="-1">Security <span class="count" id="tab-count-security">0</span></button>
+          <button type="button" role="tab" id="tab-annotated" data-tab="annotated" aria-controls="panel-annotated" aria-selected="false" tabindex="-1">Annotated contract</button>
+          <button type="button" role="tab" id="tab-hops" data-tab="hops" aria-controls="panel-hops" aria-selected="false" tabindex="-1">Multi-hop map</button>
+          <button type="button" role="tab" id="tab-coverage" data-tab="coverage" aria-controls="panel-coverage" aria-selected="false" tabindex="-1">Policy coverage</button>
+        </div>
+        <div id="panel-findings" role="tabpanel" aria-labelledby="tab-findings">
+          <div class="chips" role="group" aria-label="Filter by severity">
+            <button type="button" class="chip" data-filter="All" aria-pressed="true">All</button>
+            <button type="button" class="chip" data-filter="High" aria-pressed="false">High</button>
+            <button type="button" class="chip" data-filter="Medium" aria-pressed="false">Medium</button>
+            <button type="button" class="chip" data-filter="Low" aria-pressed="false">Low</button>
+          </div>
+          <div id="findings-list"></div>
+        </div>
+        <div id="panel-security" role="tabpanel" aria-labelledby="tab-security" hidden><div id="security-list"></div></div>
+        <div id="panel-annotated" role="tabpanel" aria-labelledby="tab-annotated" hidden><div id="annotated-panel"></div></div>
+        <div id="panel-hops" role="tabpanel" aria-labelledby="tab-hops" hidden><div id="hops-panel"></div></div>
+        <div id="panel-coverage" role="tabpanel" aria-labelledby="tab-coverage" hidden><div id="coverage-panel"></div></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>ClauseGuard is a decision-support tool, not legal advice. Runs entirely in your browser — no contract data is stored or sent anywhere except the optional Gemini call.</p>
+  </footer>
+
+  <script src="js/util.js"></script>
+  <script src="js/sanitizer.js"></script>
+  <script src="js/parser.js"></script>
+  <script src="js/playbook.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/gemini.js"></script>
+  <script src="js/samples.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

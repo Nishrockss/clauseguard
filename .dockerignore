@@ -1,0 +1,7 @@
+.git
+.gitignore
+.gcloudignore
+.dockerignore
+Dockerfile
+README.md
+LICENSE
