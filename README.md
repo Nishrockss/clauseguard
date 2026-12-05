@@ -4,7 +4,7 @@
 
 **Live demo:** <https://nishrockss.github.io/clauseguard/>. The adversarial sample is preloaded → **Run compliance audit**.
 **Live test suite:** <https://nishrockss.github.io/clauseguard/tests/>
-**Tests:** open `tests/index.html` — 34 automated tests, all run in the browser.
+**Tests:** 36 automated tests. They run in the browser at `tests/index.html`, and headlessly in CI on every push (`npm test`, GitHub Actions).
 **Try the upload path:** `samples/nimbuscloud_msa_adversarial.docx` is a real Word file with a white 1 pt injection and a Word hidden-text run.
 
 ---
@@ -107,7 +107,9 @@ gcloud run deploy clauseguard --source . --region asia-south1 --allow-unauthenti
 
 ## Testing
 
-Open `tests/index.html` (served over HTTP). All **34 tests** run in the browser, with no external network access:
+Run `npm install && npx playwright install chromium && npm test` (headless Chromium, exits non-zero on failure; the same command runs in GitHub Actions on every push). You can also open `tests/index.html` over HTTP. All **36 tests** run with no external network access:
+
+* scoring and exports: the compliance-score formula, risk escalation, and audit log / Markdown report completeness
 
 * clause 9.2 never says "liability": its carve-out breach is found by hopping to the cap in 9.1, and "including without limitation" boilerplate is **not** flagged
 
@@ -137,8 +139,12 @@ js/parser.js          clause / definition / cross-reference graph
 js/playbook.js        14-policy master playbook, deterministic checks, compliant remedies
 js/engine.js          rule engine, reasoning trails, linked-finding merge
 js/gemini.js          hardened prompt, JSON schema, output validation, reconciliation
+js/report.js          risk scoring, JSON audit log, Markdown report (pure, unit-tested)
 js/samples.js         adversarial and compliant demo contracts
-js/app.js             UI controller, exports
+js/app.js             UI controller (rendering, tabs, events)
+tests/run-headless.mjs  CI runner (Playwright + Node http server)
+.github/workflows/    CI: headless test suite on every push
+package.json, eslint.config.js, .editorconfig   tooling and code style
 samples/              adversarial .docx to try the upload path
 tests/                in-browser test suite
 Dockerfile            Cloud Run image (non-root nginx)

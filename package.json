@@ -1,0 +1,19 @@
+{
+  "name": "clauseguard",
+  "version": "1.1.0",
+  "description": "AI contract compliance auditor: multi-hop reasoning, prompt-injection resistance and a full audit trail.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes http-server -p 8080 -c-1 .",
+    "test": "node tests/run-headless.mjs",
+    "lint": "npx --yes eslint@9 js tests"
+  },
+  "devDependencies": {
+    "playwright": "^1.48.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
