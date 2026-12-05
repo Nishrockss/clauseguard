@@ -186,6 +186,26 @@
     eq(a.body.generationConfig.responseMimeType, 'application/json');
   });
 
+  /* ---- report: scoring and exports ---- */
+  test('Report: compliance score and overall risk follow the documented formula', () => {
+    eq(CG.report.complianceScore({ High: 1, Medium: 2, Low: 3 }), 100 - 12 - 12 - 6);
+    eq(CG.report.complianceScore({ High: 20, Medium: 0, Low: 0 }), 0, 'floored at 0');
+    eq(CG.report.overallRisk({ High: 3, Medium: 0, Low: 0 }, []), 'Critical');
+    eq(CG.report.overallRisk({ High: 0, Medium: 0, Low: 1 }, [{ severity: 'High' }]), 'Critical', 'hidden attack escalates');
+    eq(CG.report.overallRisk({ High: 0, Medium: 1, Low: 0 }, []), 'Medium');
+    eq(CG.report.overallRisk({ High: 0, Medium: 0, Low: 0 }, []), 'Compliant');
+  });
+  test('Report: audit log and Markdown report include every finding with its trail', () => {
+    const { san, doc, res } = adv();
+    const r = { runId: 'r1', startedAt: 't0', finishedAt: 't1', src: { name: 'adv', format: 'html' }, san, doc, rules: res, llm: null, llmError: null, findings: res.findings, guardNotes: [], playbook: CG.playbook.DEFAULT, timeline: [], hashes: { raw: 'a', sanitised: 'b', playbook: 'c' } };
+    const log = CG.report.buildAuditLog(r, { version: 'test', customPlaybook: null });
+    eq(log.findings.length, res.findings.length);
+    assert(log.findings.every((f) => f.reasoningTrail.length >= 3 && f.replacementLanguage), 'trail or replacement missing');
+    eq(log.security.length, 5);
+    const md = CG.report.buildMarkdownReport(r);
+    res.findings.forEach((f) => assert(md.includes(`### ${f.id} `), `${f.id} missing from report`));
+  });
+
   async function runAll() {
     for (const t of tests) {
       try { await t.fn(); results.push({ name: t.name, ok: true }); } catch (e) { results.push({ name: t.name, ok: false, error: e.message }); }
