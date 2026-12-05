@@ -2,7 +2,8 @@
 
 > Compares an uploaded vendor agreement against a company's master compliance playbook, flags conflicting clauses, assigns **High / Medium / Low** risk, explains the exact policy violation, and drafts compliant replacement language. Built to stay correct when the contract is **adversarial**.
 
-**Live demo (Cloud Run):** the adversarial sample is preloaded → **Run compliance audit**. The live test suite is at `/tests/`.
+**Live demo:** <https://nishrockss.github.io/clauseguard/>. The adversarial sample is preloaded → **Run compliance audit**.
+**Live test suite:** <https://nishrockss.github.io/clauseguard/tests/>
 **Tests:** open `tests/index.html` — 34 automated tests, all run in the browser.
 **Try the upload path:** `samples/nimbuscloud_msa_adversarial.docx` is a real Word file with a white 1 pt injection and a Word hidden-text run.
 
@@ -92,7 +93,9 @@ Semantic landmarks, a skip link, labelled inputs, a keyboard-navigable ARIA tabl
 
 ## Run it
 
-**Google Cloud Run** (production). The container is a hardened, **non-root** `nginx-unprivileged` image with server-enforced CSP, HSTS, `X-Frame-Options`, `nosniff`, `Permissions-Policy`, gzip and static caching (`deploy/nginx.conf`).
+**Hosted:** GitHub Pages serves the repo root as-is, with no build step: <https://nishrockss.github.io/clauseguard/>.
+
+**Google Cloud Run (container included).** The `Dockerfile` builds a hardened, **non-root** `nginx-unprivileged` image with server-enforced CSP, HSTS, `X-Frame-Options`, `nosniff`, `Permissions-Policy`, gzip and static caching (`deploy/nginx.conf`):
 
 ```bash
 git clone https://github.com/<you>/clauseguard.git && cd clauseguard
