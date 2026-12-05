@@ -4,6 +4,11 @@
   const { escapeHtml: esc, snippet, sha256, randomId, maxSeverity } = CG.util;
   const $ = (id) => document.getElementById(id);
   const VERSION = '1.1.0';
+  /** Abort the Gemini call after this long and fall back to the deterministic result. */
+  const GEMINI_TIMEOUT_MS = 120000;
+  /** Brief pause between pipeline steps so progress is perceivable (and announced by screen readers). */
+  const STEP_DELAY_MS = 120;
+  const DEFAULT_MODEL = 'gemini-2.5-flash';
   const refLabel = (id) => (String(id).startsWith('PB-') ? `Playbook ${id}` : `Clause ${id}`);
 
   const state = { source: null, customPlaybook: null, result: null, filter: 'All', running: false };
@@ -78,7 +83,7 @@
     const timeline = [];
     const status = {};
     const mark = (id, s, detail) => { status[id] = s; timeline.push({ step: id, status: s, at: new Date().toISOString(), detail: detail || '' }); renderSteps(status); };
-    const tick = () => new Promise((r) => setTimeout(r, 120));
+    const tick = () => new Promise((r) => setTimeout(r, STEP_DELAY_MS));
     try {
       const runId = randomId(6);
       const startedAt = new Date().toISOString();
@@ -103,16 +108,16 @@
         mark('gemini', 'running');
         try {
           const ctrl = new AbortController();
-          const to = setTimeout(() => ctrl.abort(), 120000);
+          const to = setTimeout(() => ctrl.abort(), GEMINI_TIMEOUT_MS);
           llm = await CG.gemini.analyze({
-            apiKey: key, model: $('model').value.trim() || 'gemini-2.5-flash', cleanText: san.cleanText,
+            apiKey: key, model: $('model').value.trim() || DEFAULT_MODEL, cleanText: san.cleanText,
             playbookText: state.customPlaybook ? state.customPlaybook.text : CG.playbook.playbookToText(pb),
             threats: san.threats, policyIds: state.customPlaybook ? null : pb.policies.map((p) => p.id), signal: ctrl.signal
           });
           clearTimeout(to);
           mark('gemini', 'done', `${llm.model}: ${llm.findings.length} finding(s) in ${llm.latencyMs} ms`);
         } catch (err) {
-          llmError = err.name === 'AbortError' ? 'Gemini timed out after 120 s' : err.message;
+          llmError = err.name === 'AbortError' ? `Gemini timed out after ${GEMINI_TIMEOUT_MS / 1000} s` : err.message;
           mark('gemini', 'error', llmError);
         }
       } else mark('gemini', 'skipped', 'No API key — deterministic engine only');
@@ -144,28 +149,16 @@
   }
 
   /* ---------- results ---------- */
-  function counts(findings) {
-    const c = { High: 0, Medium: 0, Low: 0 };
-    findings.forEach((f) => { c[f.severity]++; });
-    return c;
-  }
-  function riskLevel(c, threats) {
-    const hiThreats = threats.filter((t) => t.severity === 'High').length;
-    if (c.High >= 3 || hiThreats) return 'Critical';
-    if (c.High) return 'High';
-    if (c.Medium) return 'Medium';
-    return c.Low ? 'Low' : 'Compliant';
-  }
-  function score(c) { return Math.max(0, 100 - c.High * 12 - c.Medium * 6 - c.Low * 2); }
+  const { countBySeverity, overallRisk, complianceScore, replacementFor } = CG.report;
 
   function renderResults() {
     const r = state.result;
-    const c = counts(r.findings);
-    const level = riskLevel(c, r.san.threats);
+    const c = countBySeverity(r.findings);
+    const level = overallRisk(c, r.san.threats);
     const cov = r.rules.coverage;
     const covCount = (s) => cov.filter((x) => x.status === s).length;
     $('summary').innerHTML = `
-      <div class="tile tile-risk risk-${level.toLowerCase()}"><span class="tile-label">Overall risk</span><span class="tile-value">${level}</span><span class="tile-sub">Compliance score ${score(c)}/100</span></div>
+      <div class="tile tile-risk risk-${level.toLowerCase()}"><span class="tile-label">Overall risk</span><span class="tile-value">${level}</span><span class="tile-sub">Compliance score ${complianceScore(c)}/100</span></div>
       <div class="tile sev-High"><span class="tile-label">High</span><span class="tile-value">${c.High}</span><span class="tile-sub">must fix before signing</span></div>
       <div class="tile sev-Medium"><span class="tile-label">Medium</span><span class="tile-value">${c.Medium}</span><span class="tile-sub">negotiate</span></div>
       <div class="tile sev-Low"><span class="tile-label">Low</span><span class="tile-value">${c.Low}</span><span class="tile-sub">minor</span></div>
@@ -227,7 +220,7 @@
       const related = f.relatedClauses.filter((x) => x !== f.clauseId);
       const llmTrail = f.llm && f.llm.trail && f.llm.trail.length && f.sources.includes('rules')
         ? `<h4>Gemini reasoning</h4><ol class="trail trail-llm">${f.llm.trail.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : '';
-      const replacement = (f.llm && f.llm.replacement) || f.replacement;
+      const replacement = replacementFor(f);
       return `<article class="finding sev-border-${f.severity}" id="${f.id}-card" tabindex="-1" aria-labelledby="${f.id}-h">
         <header class="finding-head">
           <span class="sev sev-${f.severity}">${f.severity}</span>
@@ -316,38 +309,8 @@
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
-  function auditLog() {
-    const r = state.result;
-    return {
-      tool: 'ClauseGuard', version: VERSION, runId: r.runId, startedAt: r.startedAt, finishedAt: r.finishedAt,
-      input: { name: r.src.name, format: r.src.format, sha256Raw: r.hashes.raw, sha256Sanitised: r.hashes.sanitised, visibleChars: r.san.stats.visibleChars },
-      playbook: { name: r.playbook.name, version: r.playbook.version, sha256: r.hashes.playbook, custom: state.customPlaybook ? state.customPlaybook.name : null },
-      engines: { deterministic: `rules@${VERSION}`, llm: r.llm ? { model: r.llm.model, latencyMs: r.llm.latencyMs, promptNonce: r.llm.nonce, usage: r.llm.usage, injectionAttemptsRecognised: r.llm.injectionAttempts } : null, llmError: r.llmError },
-      pipeline: r.timeline,
-      security: r.san.threats,
-      guardrailAlerts: r.guardNotes,
-      findings: r.findings.map((f) => ({ id: f.id, policyId: f.policyId, policy: f.policyTitle, severity: f.severity, clauseId: f.clauseId, relatedClauses: f.relatedClauses, evidence: f.quote, evidenceVerified: f.verified, violation: f.violation, reasoningTrail: f.trail, geminiReasoning: f.llm ? f.llm.trail : null, replacementLanguage: (f.llm && f.llm.replacement) || f.replacement, sources: f.sources, confidence: Number(f.confidence.toFixed(2)), notes: f.notes })),
-      coverage: r.rules.coverage
-    };
-  }
-  function markdownReport() {
-    const r = state.result;
-    const c = counts(r.findings);
-    const lines = [`# ClauseGuard Compliance Audit — ${r.src.name}`, '', `- **Run:** ${r.runId} · ${r.finishedAt}`, `- **Playbook:** ${r.playbook.name} v${r.playbook.version}`, `- **Engine:** ${r.llm ? `Deterministic guardrail + ${r.llm.model}` : 'Deterministic guardrail'}`, `- **Overall risk:** ${riskLevel(c, r.san.threats)} (score ${score(c)}/100) — High ${c.High} · Medium ${c.Medium} · Low ${c.Low}`, `- **Contract SHA-256 (sanitised):** \`${r.hashes.sanitised}\``, ''];
-    if (r.llm && r.llm.summary) lines.push('## Executive summary', '', r.llm.summary, '');
-    lines.push('## Adversarial content neutralised', '');
-    if (!r.san.threats.length) lines.push('None detected.', '');
-    r.san.threats.forEach((t) => lines.push(`- **${t.id} [${t.severity}] ${t.title}** — ${t.reason}${t.text ? `: "${t.text}"` : ''} → ${t.action}`));
-    lines.push('', '## Findings', '');
-    r.findings.forEach((f) => {
-      lines.push(`### ${f.id} · [${f.severity}] ${f.policyId} ${f.policyTitle} — ${f.clauseId === 'MISSING' ? 'Missing provision' : `Clause ${f.clauseId}`}`, '');
-      if (f.quote) lines.push(`> ${f.quote}`, '');
-      lines.push(`**Violation:** ${f.violation}`, '', '**Reasoning trail:**', '');
-      f.trail.forEach((s, i) => lines.push(`${i + 1}. ${s}`));
-      lines.push('', `**Compliant replacement:** ${(f.llm && f.llm.replacement) || f.replacement}`, '', `*Sources: ${f.sources.join(' + ')} · evidence ${f.verified ? 'verified' : 'UNVERIFIED'} · confidence ${f.confidence.toFixed(2)}*`, '');
-    });
-    return lines.join('\n');
-  }
+  const auditLog = () => CG.report.buildAuditLog(state.result, { version: VERSION, customPlaybook: state.customPlaybook ? state.customPlaybook.name : null });
+  const markdownReport = () => CG.report.buildMarkdownReport(state.result);
 
   /* ---------- wire up ---------- */
   function init() {

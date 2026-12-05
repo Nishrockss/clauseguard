@@ -1,4 +1,21 @@
-/* ClauseGuard — shared utilities (no dependencies). */
+/* ClauseGuard — shared utilities (no dependencies).
+ *
+ * Module layout (classic scripts sharing the window.ClauseGuard namespace, loaded in this order):
+ *   util → sanitizer → parser → playbook → engine → gemini → report → samples → app
+ *
+ * Shared data types (JSDoc):
+ * @typedef {'High'|'Medium'|'Low'} Severity
+ * @typedef {{High: number, Medium: number, Low: number}} SeverityCounts
+ * @typedef {{id: string, section: string, title: string, text: string, index: number, refs: string[], isDefinition: boolean}} Clause
+ * @typedef {{type: ('definition'|'override'|'subject-to'|'crossref'|'section-ref'|'playbook'), clauseId: string, text: string, term?: string, label?: string}} Hop
+ * @typedef {{id: string, kind: string, severity: Severity, title: string, reason: string, text: string, patterns: string[], action: string}} Threat
+ * @typedef {{id: string, policyId: string, policyTitle: string, severity: Severity, clauseId: string, quote: string,
+ *            violation: string, trail: string[], relatedClauses: string[], replacement: string, sources: string[],
+ *            confidence: number, verified: boolean, notes: string[], llm?: object}} Finding
+ * @typedef {{runId: string, startedAt: string, finishedAt: string, src: object, san: object, doc: object, rules: object,
+ *            llm: (object|null), llmError: (string|null), findings: Finding[], guardNotes: string[], playbook: object,
+ *            timeline: object[], hashes: {raw: string, sanitised: string, playbook: string}}} AuditResult
+ */
 window.ClauseGuard = window.ClauseGuard || {};
 (function (CG) {
   'use strict';
